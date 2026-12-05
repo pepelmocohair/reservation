@@ -157,6 +157,7 @@
         }
         #customerPanel textarea { font:inherit; font-size:16px; width:100%; min-height:80px; padding:10px; border:1px solid #aaa; border-radius:4px; background:#fff; color:#222; resize:vertical; }
         .cancel-policy { margin-top:24px; }
+        .first-time-hint { color:#2f4f43; background:#eef4f1; border-radius:6px; padding:8px 10px; }
         .cancel-policy h3 { font-size:16px; margin:0 0 8px; }
         .cancel-policy p { margin:0 0 12px; }
         #customerPanel .policy-check { display:flex; align-items:center; gap:10px; min-height:48px; cursor:pointer; }
@@ -314,6 +315,7 @@
     </section>
     <section class="panel" id="customerPanel" aria-labelledby="customerHeading" hidden>
         <h2 id="customerHeading" tabindex="-1">お客様情報</h2>
+        <p id="lineFirstTimeHint" class="hint first-time-hint">お名前・電話番号の入力は<strong>初回のみ</strong>です。次回からはLINEのご登録内容でご予約できるため、入力は不要です。</p>
         <label for="name">お名前（フルネーム）</label>
         <input type="text" id="name" autocomplete="name" placeholder="山田 太郎" required>
         <label for="phone">電話番号（必須）</label>
@@ -362,7 +364,7 @@
 </div>
 
 
-<script>(function(){var B="6fd8ab77bc2a505d";if(typeof fetch!=="function")return;var q=location.search;if(/[?&](code|state|liff\.[a-z]+|error)=/.test(q))return;fetch("version.json",{cache:"no-cache",credentials:"omit"}).then(function(r){return r.ok?r.json():null;}).then(function(v){if(!v||typeof v.build!=="string"||!/^[0-9a-f]{16}$/.test(v.build)||v.build===B)return;var k="pepel-page-reload:"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(_){return;}location.replace(location.pathname+"?v="+v.build+location.hash);}).catch(function(){});})();</script>
+<script>(function(){var B="659cefab7dbccdbe";if(typeof fetch!=="function")return;var q=location.search;if(/[?&](code|state|liff\.[a-z]+|error)=/.test(q))return;fetch("version.json",{cache:"no-cache",credentials:"omit"}).then(function(r){return r.ok?r.json():null;}).then(function(v){if(!v||typeof v.build!=="string"||!/^[0-9a-f]{16}$/.test(v.build)||v.build===B)return;var k="pepel-page-reload:"+v.build;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1");}catch(_){return;}location.replace(location.pathname+"?v="+v.build+location.hash);}).catch(function(){});})();</script>
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>window.PepelLine={idToken:null,ready:null};PepelLine.ready=(typeof liff==="undefined"?Promise.resolve():liff.init({liffId:"2010569259-TN2sWps6"}).then(function(){if(!liff.isLoggedIn()){if(true||liff.isInClient())liff.login();return;}PepelLine.idToken=liff.getIDToken();}).catch(function(){}));</script>
 <script>
@@ -733,7 +735,7 @@ function acceptContact(data) {
     const known = PEPEL_BOOKING_CONFIG.lineContext && data.contactKnown === true;
     if (contactKnown === known) return;
     contactKnown = known;
-    for (const element of [nameInput.labels[0],nameInput,phoneInput.labels[0],phoneInput,document.getElementById('phoneHint')]) element.hidden = known;
+    for (const element of [document.getElementById('lineFirstTimeHint'),nameInput.labels[0],nameInput,phoneInput.labels[0],phoneInput,document.getElementById('phoneHint')]) if (element) element.hidden = known;
     registeredContactHint.hidden = !known;
     nameInput.required = !known;
     phoneInput.required = !known;
