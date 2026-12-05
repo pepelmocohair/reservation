@@ -1,0 +1,71 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.line-scdn.net 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com https://api.line.me https://liffsdk.line-scdn.net; base-uri 'none'; form-action 'none'; object-src 'none'"><title>店販のご注文 | pepel moco</title>
+<style>body{font:16px/1.6 system-ui,sans-serif;max-width:520px;margin:0 auto;padding:18px;background:#faf9f6;color:#292923}h1{font-size:22px}h2{font-size:18px;margin:18px 0 8px}.banner{background:#fff0c2;padding:8px;border-radius:8px}.status{min-height:1.5em;color:#755}.card{background:#fff;border:1px solid #d8d5cc;border-radius:12px;padding:12px;margin:10px 0}.product{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}.product .name{font-weight:700}.product .note{grid-column:1/-1;font-size:14px;color:#554}.qty{display:flex;align-items:center;gap:6px}.qty button{width:44px;height:44px;border:1px solid #58786b;border-radius:9px;background:#fff;color:#183d32;font-size:20px}.qty output{min-width:1.5em;text-align:center;font-weight:700}.soldout{color:#8a5a00;font-weight:700}fieldset{border:1px solid #d8d5cc;border-radius:12px;background:#fff;margin:10px 0;padding:10px 12px}fieldset label{display:flex;gap:8px;align-items:center;min-height:40px}.total{font-size:20px;font-weight:700;text-align:right}.primary{width:100%;min-height:48px;border:0;border-radius:10px;background:#234f43;color:#fff;font:inherit;font-weight:700}.secondary{width:100%;min-height:44px;border:1px solid #58786b;border-radius:10px;background:#fff;color:#183d32;font:inherit;margin-top:8px}.primary:disabled{opacity:.5}dl{display:grid;grid-template-columns:minmax(6em,38%) 1fr;gap:4px 12px;margin:0}dt{color:#554}dd{margin:0}.hint{font-size:14px;color:#554}.order{font-size:15px}</style></head><body>
+<header><h1>店販のご注文 | pepel moco</h1><p class="banner">開発用・テスト中。注文先は開発環境です。</p><p class="hint">シャンプーなどの店販品をLINEからご注文いただけます。受け取りはお店のみです（配送はしていません）。</p></header>
+<main><p id="status" class="status" aria-live="polite">LINE認証を確認しています…</p>
+<section id="pick" hidden><h2>商品を選ぶ</h2><div id="products"></div>
+<fieldset><legend>受け取り方法</legend><div id="pickups"></div></fieldset>
+<fieldset><legend>お支払い方法</legend><div id="payments"></div></fieldset>
+<p class="total" id="total">合計 0円（税込）</p><button id="toConfirm" class="primary" type="button" disabled>注文内容を確認する</button></section>
+<section id="confirm" hidden><h2>ご注文内容の確認</h2><div class="card"><dl id="summary"></dl></div>
+<p class="hint" id="terms"></p>
+<button id="place" class="primary" type="button">この内容で注文する</button><button id="back" class="secondary" type="button">商品選びに戻る</button></section>
+<section id="done" hidden><h2 id="doneTitle"></h2><div class="card" id="doneBody"></div></section>
+<section id="history" hidden><h2>最近のご注文</h2><div id="orders"></div></section>
+<p class="hint">ご不明な点は公式LINEでお問い合わせください。</p>
+</main><script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script><script>
+const API="https://script.google.com/macros/s/AKfycbwdeG03XknIH_bakpU91_Yc0KjH-q12EE1sa0oOtPVlfgzRIGGweUr4j3iAUttXyzYYqw/exec",LIFF_ID="2010569259-TN2sWps6";const $=id=>document.getElementById(id);
+const yen=n=>Number(n).toLocaleString('ja-JP')+'円';let token=null,catalog=null,qty={},requestId=null,busy=false;
+function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=text;if(cls)n.className=cls;return n;}
+function rid(){const b=new Uint8Array(16);crypto.getRandomValues(b);return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
+async function post(body){const r=await fetch(API,{method:'POST',body:JSON.stringify({sourceType:'RETAIL_SHOP',...body}),credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('network');return r.json();}
+const chosen=()=>catalog.products.filter(p=>qty[p.productId]>0).map(p=>({...p,qty:qty[p.productId]}));
+const radio=name=>{const x=document.querySelector('input[name="'+name+'"]:checked');return x?x.value:null;};
+const totalYen=()=>chosen().reduce((s,p)=>s+p.priceYen*p.qty,0);
+function refresh(){$('total').textContent='合計 '+yen(totalYen())+'（税込）';$('toConfirm').disabled=!chosen().length||!radio('pickup')||!radio('payment');}
+function renderCatalog(){
+ const box=$('products');box.replaceChildren();
+ if(!catalog.products.length)box.append(el('p','ただいまご注文いただける商品はありません。','hint'));
+ for(const p of catalog.products){const c=el('div',undefined,'card product');c.append(el('span',p.name,'name'));
+  if(p.soldOut)c.append(el('span','売り切れ','soldout'));else{const q=el('div',undefined,'qty'),minus=el('button','−'),out=el('output','0'),plus=el('button','＋');
+   minus.type=plus.type='button';minus.setAttribute('aria-label',p.name+'を1つ減らす');plus.setAttribute('aria-label',p.name+'を1つ増やす');
+   const set=v=>{qty[p.productId]=Math.max(0,Math.min(5,v));out.textContent=String(qty[p.productId]);refresh();};
+   minus.onclick=()=>set((qty[p.productId]||0)-1);plus.onclick=()=>set((qty[p.productId]||0)+1);q.append(minus,out,plus);c.append(q);}
+  c.append(el('span',yen(p.priceYen)+'（税込）'+(p.note?'　'+p.note:''),'note'));box.append(c);}
+ for(const [id,list,name] of [['pickups',catalog.pickups,'pickup'],['payments',catalog.payments,'payment']]){const f=$(id);f.replaceChildren();
+  for(const o of list){const l=el('label'),i=el('input');i.type='radio';i.name=name;i.value=o.key;i.onchange=refresh;l.append(i,el('span',o.label));f.append(l);}}
+ refresh();
+}
+function pickupWhen(k){return k==='next_visit'?'次回ご来店時にお渡しします（お取り置きは'+catalog.holdLabel+'）':'ご用意ができしだい公式LINEでお知らせします。営業時間内にお店でお受け取りください（お取り置きは'+catalog.holdLabel+'）';}
+function payWhen(k){return k==='square'?'ご注文時にクレジットカードでお支払い（Squareの決済画面に移ります。24時間以内にお支払いがない場合、ご注文は取り消されます）':'お受け取りの際にお店でお支払い';}
+function showConfirm(){
+ const d=$('summary');d.replaceChildren();
+ for(const p of chosen()){d.append(el('dt',p.name),el('dd',p.qty+'個　'+yen(p.priceYen*p.qty)));}
+ d.append(el('dt','合計'),el('dd',yen(totalYen())+'（税込）'),el('dt','お受け取り'),el('dd',pickupWhen(radio('pickup'))),el('dt','お支払い'),el('dd',payWhen(radio('payment'))));
+ $('terms').textContent='ご注文の取り消しは、お受け取り前までに公式LINEでご連絡ください（カードでお支払い済みの場合は返金いたします）。商品の性質上、開封後の返品はお受けできません。初期不良の場合は対応いたします。';
+ requestId=requestId||rid();$('pick').hidden=true;$('confirm').hidden=false;window.scrollTo(0,0);
+}
+function showDone(title,lines){$('doneTitle').textContent=title;const b=$('doneBody');b.replaceChildren();for(const l of lines)b.append(el('p',l));$('pick').hidden=$('confirm').hidden=true;$('done').hidden=false;window.scrollTo(0,0);}
+function orderLine(o){const p=el('div',undefined,'card order');p.append(el('p',o.items.map(i=>i.name+'×'+i.qty).join('、')+'　'+yen(o.totalYen)),el('p',o.stateLabel+'　'+o.pickupLabel+'　'+o.paymentLabel,'hint'));
+ if(o.payUrl){const a=el('a','カードでのお支払いへ進む');a.href=o.payUrl;p.append(a);}return p;}
+async function loadHistory(action){try{const r=await post({action,lineIdToken:token});if(r.status!=='success'||!r.orders.length)return r;const box=$('orders');box.replaceChildren();for(const o of r.orders)box.append(orderLine(o));$('history').hidden=false;return r;}catch(_){return null;}}
+$('toConfirm').onclick=showConfirm;$('back').onclick=()=>{$('confirm').hidden=true;$('pick').hidden=false;};
+$('place').onclick=async()=>{if(busy)return;busy=true;$('place').disabled=true;$('status').textContent='送信しています…';
+ const body={action:'order',lineIdToken:token,requestId,items:chosen().map(p=>({productId:p.productId,qty:p.qty})),pickup:radio('pickup'),payment:radio('payment'),expectedTotalYen:totalYen()};
+ try{const r=await post(body);$('status').textContent='';
+  if(r.status==='success'){const o=r.order;if(o.payUrl){showDone('カードでのお支払いへ進みます',['Squareの決済画面に移ります。お支払いが終わるとご注文が確定します。']);const a=el('a','移らない場合はこちら');a.href=o.payUrl;$('doneBody').append(a);location.href=o.payUrl;return;}
+   showDone('ご注文を受け付けました',[o.items.map(i=>i.name+'×'+i.qty).join('、')+'　合計'+yen(o.totalYen)+'（税込）',pickupWhen(o.pickup),payWhen(o.payment)]);requestId=null;loadHistory('orders');return;}
+  $('status').textContent=r.message||'ご注文を受け付けられませんでした。';
+  if(r.status==='catalog_changed'){requestId=null;await loadCatalog();$('confirm').hidden=true;$('pick').hidden=false;}
+ }catch(_){$('status').textContent='通信を確認してください。もう一度「この内容で注文する」を押しても、ご注文が二重になることはありません。';}
+ finally{busy=false;$('place').disabled=false;}};
+async function loadCatalog(){const r=await post({action:'catalog'});if(r.status!=='success')throw r;catalog=r;qty={};renderCatalog();}
+async function boot(){let phase='SDK';try{if(typeof liff==='undefined')throw 0;phase='LIFF_INIT';await liff.init({liffId:LIFF_ID});phase='LOGIN';if(!liff.isLoggedIn()){$('status').textContent='LINEログインが必要です。LINE内で開き直してください。';liff.login();return;}
+ phase='ID_TOKEN';token=liff.getIDToken();if(!token)throw 0;}catch(_){$('status').textContent='LINE認証を確認できません（'+phase+'）。LINEから開き直してください。';return;}
+ try{await loadCatalog();}catch(r){$('status').textContent=r&&r.message||'ただいま店販のご注文を受け付けていません。';return;}
+ $('status').textContent='';$('pick').hidden=false;
+ const back=new URLSearchParams(location.search).get('back');
+ const h=await loadHistory(back?'payment_status':'orders');
+ if(h&&h.status==='identity_required'){$('pick').hidden=true;$('status').textContent='店販のご注文は、LINEで一度ご予約いただいたことのある方がご利用いただけます。';return;}
+ if(back&&h&&h.status==='success'&&h.orders[0]){const o=h.orders[0];$('status').textContent=o.state==='awaiting_payment'?'お支払いの確認ができていません。しばらくしてから開き直すか、下の「カードでのお支払いへ進む」からお支払いください。':'お支払いを確認しました。ご注文ありがとうございます。';}
+}
+boot();</script></body></html>
